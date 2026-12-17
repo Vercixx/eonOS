@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+work=$(mktemp -d "$OUTPUTDIR/.eonos-iso.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+cat > "$work/pacman.conf" <<EOF
+[options]
+Architecture = auto
+[core]
+Server = file://$SRCDIR/repo
+SigLevel = Never
+EOF
+
+bsdtar -xf "$SRCDIR/profile.tar" -C "$work"
+mkarchiso -v -C "$work/pacman.conf" -w "$work/work" -o "$OUTPUTDIR" "$work/desktop"

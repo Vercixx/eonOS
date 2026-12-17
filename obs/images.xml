@@ -1,0 +1,9 @@
+<project name="home:Vercixx:eonOS:Images">
+  <title>eonOS installation media</title>
+  <description>Bootable eonOS live images.</description>
+  <person userid="Vercixx" role="maintainer"/>
+  <repository name="standard">
+    <path project="home:Vercixx:eonOS" repository="standard"/>
+    <arch>x86_64</arch>
+  </repository>
+</project>

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root=$PWD
+osc=("${OSC:-osc}" -A https://api.opensuse.org)
+project=home:Vercixx:eonOS
+sources="$root/build/obs/sources"
+work=$(mktemp -d /tmp/eonos-obs-checkout.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+
+test -f "$sources/images/eon-image/mkosi.conf"
+"${osc[@]}" api /person/Vercixx >/dev/null
+
+primary_fingerprint() {
+    gpg --no-options --batch --homedir "$work" --with-colons --show-keys "$@" |
+        awk -F: '$1 == "fpr" && !fingerprint { fingerprint = $10 } END { print fingerprint }'
+}
+
+for group in packages images; do
+    target=$project
+    if [[ $group == images ]]; then
+        target=$project:Images
+    fi
+    "${osc[@]}" meta prj "$target" -F "obs/$group.xml"
+    "${osc[@]}" meta prjconf "$target" -F "obs/$group.conf"
+
+    if [[ $group == packages ]]; then
+        fingerprint=$(primary_fingerprint pkgs/eon-keyring/eon-obs.pub)
+        keyinfo=$("${osc[@]}" api "/source/$target/_keyinfo")
+        published_key=$(python -c 'import sys; import xml.etree.ElementTree as ET; print(ET.parse(sys.stdin).getroot().findtext("pubkey", ""))' <<< "$keyinfo")
+        if [[ -z $published_key ]]; then
+            echo "OBS returned no signing key for $target." >&2
+            exit 1
+        fi
+        published=$(primary_fingerprint <<< "$published_key")
+        if [[ -z $fingerprint || $fingerprint != "$published" ]]; then
+            echo "OBS project key does not match the key trusted by the live image." >&2
+            exit 1
+        fi
+    fi
+
+    for package in "$sources/$group/"*; do
+        name=${package##*/}
+        if ! "${osc[@]}" meta pkg "$target" "$name" >/dev/null 2>&1; then
+            printf '<package project="%s" name="%s"><title>%s</title><description/></package>\n' "$target" "$name" "$name" |
+                "${osc[@]}" meta pkg "$target" "$name" -F -
+        fi
+        working_copy="$work/$group/$name"
+        mkdir -p "$work/$group"
+        (
+            cd "$work"
+            "${osc[@]}" checkout "$target" "$name" -o "$working_copy"
+            rsync -a --delete --exclude=.osc "$package/" "$working_copy/"
+            cd "$working_copy"
+            "${osc[@]}" addremove
+            "${osc[@]}" commit -m 'Update eonOS sources'
+        )
+    done
+done

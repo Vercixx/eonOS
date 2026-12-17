@@ -1,0 +1,6 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "env II_GREETER_DIR=/usr/share/ii/quickshell/ii-greeter ii-greeter-session"
+user = "greeter"

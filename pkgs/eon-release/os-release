@@ -1,0 +1,9 @@
+NAME="eonOS"
+PRETTY_NAME="eonOS"
+ID=eonos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;255;255;255"
+LOGO=eonos-logo
+HOME_URL="https://github.com/Vercixx/eonOS"
+BUG_REPORT_URL="https://github.com/Vercixx/eonOS/issues"

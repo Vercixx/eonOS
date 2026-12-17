@@ -1,0 +1,43 @@
+pkgname=eon-greeter
+pkgver=r13.fd28cc7d
+pkgrel=1
+pkgdesc='ii-greeter login screen for eonOS'
+arch=(any)
+url='https://github.com/Vercixx/ii-greeter'
+license=(GPL-3.0-or-later)
+depends=(greetd greetd-agreety hyprland quickshell jq ttf-rubik-vf otf-space-grotesk ttf-material-symbols-variable ttf-jetbrains-mono-nerd ttf-readex-pro)
+makedepends=(git)
+backup=(etc/greetd/eon.toml)
+_commit=${EON_GREETER_COMMIT:-44fb085fe83be038b806d86ae7620fd2d70042c1}
+source=("ii-greeter::git+${EON_GREETER_URL:-https://github.com/Vercixx/ii-greeter.git}#commit=$_commit"
+        'shapes::git+https://github.com/end-4/rounded-polygon-qmljs.git#commit=e31ec4cb4ebf6a46b267f5c42eabf6874916fa16'
+        eon.toml
+        greetd-eon.conf
+        ii-greeter.tmpfiles)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP)
+
+pkgver() {
+  cd ii-greeter
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=8 HEAD)"
+}
+
+prepare() {
+  cd ii-greeter
+  local sub=modules/common/widgets/shapes
+  git submodule init "$sub"
+  git config "submodule.$sub.url" "$srcdir/shapes"
+  git -c protocol.file.allow=always submodule update "$sub"
+}
+
+package() {
+  cd ii-greeter
+  local share="$pkgdir/usr/share/ii/quickshell/ii-greeter"
+  install -d "$share"
+  cp -r hyprland.lua ./*.qml modules services "$share/"
+  find "$share" -name .git -exec rm -rf {} +
+
+  install -Dm755 -t "$pkgdir/usr/bin" ii-greeter-session ii-greeter-sync
+  install -Dm644 "$srcdir/eon.toml" "$pkgdir/etc/greetd/eon.toml"
+  install -Dm644 "$srcdir/greetd-eon.conf" "$pkgdir/usr/lib/systemd/system/greetd.service.d/eon.conf"
+  install -Dm644 "$srcdir/ii-greeter.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/ii-greeter.conf"
+}

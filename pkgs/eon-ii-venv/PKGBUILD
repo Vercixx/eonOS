@@ -1,0 +1,53 @@
+pkgname=eon-ii-venv
+pkgver=3.12.13.r2
+pkgrel=2
+pkgdesc='Python environment for illogical-impulse scripts'
+arch=(x86_64)
+url='https://github.com/Vercixx/illogical-impulse'
+license=(GPL-3.0-or-later)
+depends=(cairo dbus glib2 gobject-introspection-runtime wayland)
+makedepends=(git uv clang pkgconf gobject-introspection patchelf)
+options=(!strip !debug !lto)
+_commit=20a3cd61a3d0b80d6bb4d9f937856ea0fdc9a2bf
+_py=3.12.13
+source=("ii::git+https://github.com/Vercixx/illogical-impulse.git#commit=$_commit")
+sha256sums=(SKIP)
+
+pkgver() {
+  cd ii
+  printf '%s.r%s' "$_py" "$(git rev-list --count HEAD -- sdata/uv/requirements.txt)"
+}
+
+build() {
+  export UV_PYTHON_INSTALL_DIR="$srcdir/py" UV_CACHE_DIR="$srcdir/uv-cache" UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1
+  local pip_sources=()
+  if [[ -d "$srcdir/python-sources" ]]; then
+    export UV_OFFLINE=1
+    pip_sources=(--no-index --find-links "$srcdir/python-sources")
+  else
+    uv python install "$_py"
+  fi
+  uv venv --clear --relocatable --prompt .venv -p "$_py" "$srcdir/venv"
+  uv pip install "${pip_sources[@]}" -p "$srcdir/venv/bin/python" -r ii/sdata/uv/requirements.txt
+}
+
+package() {
+  local py=("$srcdir"/py/cpython-$_py-*) lib="$pkgdir/usr/lib/ii"
+  install -d "$lib"
+  cp -a --no-preserve=ownership "${py[0]}" "$lib/python"
+  cp -a --no-preserve=ownership "$srcdir/venv" "$lib/venv"
+
+  local link
+  for link in python python3 python3.12; do
+    ln -sf /usr/lib/ii/python/bin/python3.12 "$lib/venv/bin/$link"
+  done
+  sed -i 's|^home = .*|home = /usr/lib/ii/python/bin|' "$lib/venv/pyvenv.cfg"
+  grep -rlI "$srcdir" "$lib" | xargs -r sed -i "s|${py[0]}|/usr/lib/ii/python|g; s|$srcdir/venv|/usr/lib/ii/venv|g"
+
+  local so
+  for so in "$lib"/python/lib/lib*.so*; do
+    [[ $(patchelf --print-rpath "$so") != /tools/* ]] || patchelf --set-rpath '$ORIGIN' "$so"
+  done
+
+  PYTHONDONTWRITEBYTECODE=1 "$lib/python/bin/python3.12" -m compileall -f -q -j0 -s "$pkgdir" -p / "$lib"
+}

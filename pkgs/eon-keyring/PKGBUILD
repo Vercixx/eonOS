@@ -1,0 +1,17 @@
+pkgname=eon-keyring
+pkgver=1
+pkgrel=2
+pkgdesc='eonOS PGP keyring'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+makedepends=(gnupg)
+install=eon-keyring.install
+source=(eon.gpg eon-trusted eon-revoked eon-obs.pub)
+sha256sums=(SKIP SKIP SKIP 0ef1dbede8474913576e704f7d426b170158cf21754efa9e896637d8d0c3d1df)
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" eon.gpg eon-trusted eon-revoked
+  gpg --dearmor < eon-obs.pub >> "$pkgdir/usr/share/pacman/keyrings/eon.gpg"
+  printf '%s\n' '96931E5592F2E127F0E123B864AD2920C9156585:4:' >> "$pkgdir/usr/share/pacman/keyrings/eon-trusted"
+}

@@ -1,0 +1,15 @@
+pkgname=eon-base
+pkgver=1
+pkgrel=2
+pkgdesc='eonOS base system'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+depends=(base eon-release eon-keyring sudo networkmanager bluez bluez-utils)
+backup=(etc/pacman.d/eon-mirrorlist)
+source=(eon-mirrorlist)
+sha256sums=(SKIP)
+
+package() {
+  install -Dm644 eon-mirrorlist "$pkgdir/etc/pacman.d/eon-mirrorlist"
+}

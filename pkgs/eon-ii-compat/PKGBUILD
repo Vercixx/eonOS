@@ -1,0 +1,10 @@
+pkgname=eon-ii-compat
+pkgver=1
+pkgrel=1
+pkgdesc='illogical-impulse git package provider'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+depends=(adw-gtk-theme ttf-material-symbols-variable)
+provides=(adw-gtk-theme-git ttf-material-symbols-variable-git)
+conflicts=(adw-gtk-theme-git ttf-material-symbols-variable-git)

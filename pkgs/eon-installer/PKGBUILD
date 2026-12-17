@@ -1,0 +1,22 @@
+pkgname=eon-installer
+pkgver=1
+pkgrel=2
+pkgdesc='eonOS system installer'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+depends=('archinstall=4.5' python quickshell eon-greeter util-linux systemd)
+
+package() {
+  local share="$pkgdir/usr/share/eon-installer" greeter=/usr/share/ii/quickshell/ii-greeter
+  local files="$startdir"
+  [[ ! ${_installer_payload:-} ]] || files="$srcdir"
+  install -d "$share"
+  cp -r "$files"/qml/. "$share/"
+  ln -s "$greeter/modules" "$share/modules"
+  ln -s "$greeter/services" "$share/services"
+
+  install -Dm755 -t "$pkgdir/usr/lib/eon-installer" "$files"/backend/eon_install.py
+  install -Dm755 "$files/eon-installer" "$pkgdir/usr/bin/eon-installer"
+  install -Dm644 -t "$pkgdir/usr/share/applications" "$files/eon-installer.desktop"
+}

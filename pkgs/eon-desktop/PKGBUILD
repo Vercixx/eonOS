@@ -1,0 +1,9 @@
+pkgname=eon-desktop
+pkgver=1
+pkgrel=2
+pkgdesc='eonOS desktop'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+depends=(eon-base eon-shell eon-hyprland eon-cfg eon-greeter
+         kate ark gwenview okular kcalc filelight plasma-systemmonitor)

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root=$PWD
+build="$root/build/obs"
+mkdir -p "$build"/{upstream,downloads}
+work=$(mktemp -d "$build/stage.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+
+export GNUPGHOME="$work/gnupg"
+install -d -m700 "$GNUPGHOME"
+gpg --batch --import pkgs/keys/*.asc
+export UV_CACHE_DIR="$build/uv-cache" UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1
+
+checkout() {
+    local url=$1 ref=$2 name=$3 mirror="$build/upstream/$3.git"
+    if [[ ! -d "$mirror" ]]; then
+        git init --quiet --bare "$mirror"
+    fi
+    git -C "$mirror" fetch --quiet --depth=1 "$url" "$ref"
+    mkdir -p "$work/upstream/$name"
+    git -C "$mirror" archive FETCH_HEAD | tar -xf - -C "$work/upstream/$name"
+}
+
+add_source() {
+    local file=$1
+    printf '\nsource+=(%s)\nsha256sums+=(%s)\n' "$file" "$(sha256sum "$file" | cut -d' ' -f1)" >> PKGBUILD
+}
+
+stage() (
+    local name=${2:-${1##*/}} sources="$work/sources"
+    local recipe="$work/recipe/$name" dest="$sources/packages/$name"
+    mkdir -p "$recipe" "$dest" "$build/downloads/$name"
+    cp -a "$1/." "$recipe/"
+    cd "$recipe"
+
+    case "$name" in
+        breeze-plus)
+            sed -i 's/^pkgname=\${_pkgname@L}$/pkgname=breeze-plus/' PKGBUILD
+            ;;
+        darkly-bin)
+            dependencies=$(makepkg --printsrcinfo | awk '$1 == "depends" && $2 == "=" { print $3 }' | paste -sd ' ')
+            sed -i "s/^depends=.*/depends=($dependencies)/" PKGBUILD
+            ;;
+        illogical-impulse-basic|illogical-impulse-quickshell-git)
+            sed -i '/^[[:blank:]]*# \(Used in install script\|NOTE: Below are custom dependencies\)/d; s/^\([[:blank:]]*go-yq\)[[:blank:]]*#.*/\1/' PKGBUILD
+            ;;
+        eon-installer)
+            tar -cf installer.tar backend/eon_install.py qml eon-installer eon-installer.desktop
+            add_source installer.tar
+            printf '\n_installer_payload=1\n' >> PKGBUILD
+            ;;
+        eon-ii-venv)
+            py_version=$(bash -c 'source PKGBUILD; printf "%s" "$_py"')
+            requirements="$work/upstream/ii-venv/sdata/uv/requirements.txt"
+            build_requirements="$root/obs/python-build-requirements.txt"
+            python_cache="$build/python/$(cat "$requirements" "$build_requirements" | sha256sum | cut -d' ' -f1)"
+            UV_PYTHON_INSTALL_DIR="$build/python/$py_version/py" uv python install "$py_version"
+            tar -C "$build/python/$py_version" --exclude=.lock --exclude=.gitignore -caf python-runtime.tar.zst py
+            mkdir -p "$python_cache/python-sources"
+            python "$root/obs/python-sources.py" "$requirements" "$python_cache/python-sources"
+            python "$root/obs/python-sources.py" "$build_requirements" "$python_cache/python-sources"
+            tar -C "$python_cache" -caf python-sources.tar.zst python-sources
+            add_source python-runtime.tar.zst
+            add_source python-sources.tar.zst
+            ;;
+    esac
+
+    if [[ -d keys/pgp ]]; then
+        gpg --batch --import keys/pgp/*.asc
+    fi
+    if [[ -n ${3:-} ]]; then
+        [[ $3 == --nocheck ]]
+        printf '\ncheckdepends=()\nunset -f check\n' >> PKGBUILD
+    fi
+    SRCDEST="$build/downloads/$name" SRCPKGDEST="$recipe" makepkg --allsource --force
+    tar -xf ./*.src.tar.* --strip-components=1 -C "$dest"
+    rm -f "$dest/.SRCINFO"
+    rm -rf "$dest/keys"
+
+    local directory bundle
+    for directory in "$dest"/*/; do
+        [[ -d "$directory/objects" && -f "$directory/HEAD" ]] || continue
+        bundle=${directory%/}.bundle
+        git -C "$directory" -c safe.bareRepository=all bundle create "$bundle" --all
+        rm -rf -- "$directory"
+    done
+    if compgen -G "$dest/*.bundle" >/dev/null; then
+        cat "$root/obs/local-git-sources" >> "$dest/PKGBUILD"
+    fi
+)
+
+checkout https://github.com/Vercixx/illogical-impulse.git "$1" ii
+checkout https://github.com/Vercixx/illogical-impulse.git "$2" ii-venv
+while read -r source ref args; do
+    case "$source" in
+        https://*) url=$source ;;
+        *) url="https://aur.archlinux.org/$source.git" ;;
+    esac
+    name=$(basename "$url" .git)
+    checkout "$url" "$ref" "$name"
+    stage "$work/upstream/$name" "$name" "$args"
+done < pkgs/pinned.txt
+
+for recipe in "$work/upstream/ii/sdata/dist-arch/"*/PKGBUILD; do
+    [[ ${recipe%/PKGBUILD} != */illogical-impulse-microtex-git ]] || continue
+    stage "${recipe%/*}"
+done
+for recipe in "$root"/pkgs/*/PKGBUILD; do
+    stage "${recipe%/*}"
+done
+
+iso="$work/sources/images/eon-image"
+mkdir -p "$iso"
+cp obs/iso/{_constraints,build-iso,mkosi.conf} "$iso/"
+tar -C profiles -cf "$iso/profile.tar" desktop
+{
+    printf 'BuildPackages='
+    sort -u profiles/desktop/{packages.x86_64,bootstrap_packages} | paste -sd ' '
+} >> "$iso/mkosi.conf"
+
+mkdir -p "$build/sources"
+rsync -a --delete "$work/sources/" "$build/sources/"

@@ -1,0 +1,17 @@
+# Maintainer: Vercixx <112702555+Vercixx@users.noreply.github.com>
+pkgname=otf-space-grotesk
+pkgver=1
+pkgrel=1
+pkgdesc='Space Grotesk OTF font'
+arch=(any)
+url='https://github.com/floriankarsten/space-grotesk'
+license=(OFL-1.1)
+makedepends=(git)
+source=('space-grotesk::git+https://github.com/floriankarsten/space-grotesk.git#commit=03507d024a01282884232081fc6011c09ff4e849')
+sha256sums=(SKIP)
+
+package() {
+  cd space-grotesk
+  install -Dm644 -t "$pkgdir/usr/share/fonts/OTF" fonts/otf/*.otf
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" OFL.txt
+}

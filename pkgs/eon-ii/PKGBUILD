@@ -1,0 +1,99 @@
+pkgbase=eon-ii
+pkgname=(eon-shell eon-hyprland eon-cfg)
+pkgver=r6370.f6804b27
+pkgrel=1
+pkgdesc='illogical-impulse for eonOS'
+arch=(any)
+url='https://github.com/Vercixx/illogical-impulse'
+license=(GPL-3.0-or-later)
+makedepends=(git)
+_commit=${EON_II_COMMIT:-20a3cd61a3d0b80d6bb4d9f937856ea0fdc9a2bf}
+_shapes=modules/common/widgets/shapes
+source=("ii::git+${EON_II_URL:-https://github.com/Vercixx/illogical-impulse.git}#commit=$_commit"
+        'shapes::git+https://github.com/end-4/rounded-polygon-qmljs.git#commit=e31ec4cb4ebf6a46b267f5c42eabf6874916fa16'
+        hyprland.lua
+        eon.lua
+        i2c.sysusers
+        i2c-dev.conf
+        90_eon-ii.gschema.override)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP SKIP)
+
+pkgver() {
+  cd ii
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=8 HEAD)"
+}
+
+prepare() {
+  cd ii
+  local sub=dots/.config/quickshell/ii/$_shapes
+  git submodule init "$sub"
+  git config "submodule.$sub.url" "$srcdir/shapes"
+  git -c protocol.file.allow=always submodule update "$sub"
+}
+
+package_eon-shell() {
+  pkgdesc='illogical-impulse Quickshell shell for eonOS'
+  depends=(illogical-impulse-{audio,backlight,basic,fonts-themes,hyprland,kde,portal,python,screencapture,toolkit,widgets}
+           illogical-impulse-{quickshell-git,microtex-git,bibata-modern-classic-bin}
+           eon-ii-venv eon-ii-compat foot easyeffects kvantum mpvpaper ffmpeg ttf-google-sans-flex ydotool)
+
+  cd ii/dots/.config
+  local share="$pkgdir/usr/share/ii" skel="$pkgdir/etc/skel"
+  install -d "$share/quickshell" "$skel/.config/quickshell" "$skel/.local/state/quickshell"
+  cp -r quickshell/ii "$share/quickshell/ii"
+  cp -r matugen "$share/matugen"
+  find "$share" -name .git -exec rm -rf {} +
+
+  ln -s /usr/share/ii/quickshell/ii "$skel/.config/quickshell/ii"
+  ln -s /usr/share/ii/matugen "$skel/.config/matugen"
+  ln -s /usr/lib/ii/venv "$skel/.local/state/quickshell/.venv"
+
+  install -Dm644 "$srcdir/i2c.sysusers" "$pkgdir/usr/lib/sysusers.d/eon-ii.conf"
+  install -Dm644 "$srcdir/i2c-dev.conf" "$pkgdir/usr/lib/modules-load.d/eon-ii.conf"
+  install -Dm644 -t "$pkgdir/usr/share/glib-2.0/schemas" "$srcdir/90_eon-ii.gschema.override"
+}
+
+package_eon-hyprland() {
+  pkgdesc='illogical-impulse Hyprland config for eonOS'
+  depends=(eon-shell hyprland)
+
+  cd ii/dots/.config/hypr
+  local base="$pkgdir/usr/share/ii/hypr" skel="$pkgdir/etc/skel/.config/hypr"
+  install -d "$base" "$skel/hyprland" "$skel/hyprlock"
+  cp -r hyprland.lua hyprland hyprlock "$base/"
+  cp -r custom hyprlock.conf hypridle.conf "$skel/"
+  cp hyprlock/colors.conf "$skel/hyprlock/"
+
+  install -m644 "$srcdir/hyprland.lua" "$skel/hyprland.lua"
+  install -Dm644 "$srcdir/eon.lua" "$pkgdir/usr/share/eon/hypr/eon.lua"
+  ln -s /usr/share/ii/hypr/hyprland/scripts "$skel/hyprland/scripts"
+  local f
+  for f in hyprlock/*.sh; do
+    ln -s "/usr/share/ii/hypr/$f" "$skel/$f"
+  done
+}
+
+package_eon-cfg() {
+  pkgdesc='illogical-impulse application configs for eonOS'
+
+  cd ii/dots
+  local xdg="$pkgdir/etc/xdg" share="$pkgdir/usr/share/ii/config" skel="$pkgdir/etc/skel"
+  install -d "$xdg" "$share" "$skel/.config/fish" "$skel/.config/fuzzel" "$skel/.config/Kvantum" "$skel/.local/share"
+
+  cp -r .config/{kitty,kdeglobals,dolphinrc,konsolerc,darklyrc} "$xdg/"
+
+  local p linked=(foot/foot.ini fuzzel/fuzzel.ini fish/config.fish zshrc.d starship.toml mpv wlogout fontconfig
+                  xdg-desktop-portal/hyprland-portals.conf
+                  kde-material-you-colors Kvantum/Colloid Kvantum/MaterialAdw chrome-flags.conf code-flags.conf thorium-flags.conf)
+  for p in "${linked[@]}"; do
+    install -d "$share/$(dirname "$p")" "$skel/.config/$(dirname "$p")"
+    cp -r ".config/$p" "$share/$p"
+    ln -s "/usr/share/ii/config/$p" "$skel/.config/$p"
+  done
+
+  cp .config/fish/fish_variables "$skel/.config/fish/"
+  cp .config/fuzzel/fuzzel_theme.ini "$skel/.config/fuzzel/"
+  cp .config/Kvantum/kvantum.kvconfig "$skel/.config/Kvantum/"
+  cp -r .local/share/{konsole,kxmlgui5} "$skel/.local/share/"
+  install -Dm644 .local/share/icons/illogical-impulse.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/illogical-impulse.svg"
+}

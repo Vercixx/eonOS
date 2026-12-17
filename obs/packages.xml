@@ -1,0 +1,9 @@
+<project name="home:Vercixx:eonOS">
+  <title>eonOS packages</title>
+  <description>Arch Linux packages for eonOS.</description>
+  <person userid="Vercixx" role="maintainer"/>
+  <repository name="standard">
+    <path project="Arch:Extra" repository="standard"/>
+    <arch>x86_64</arch>
+  </repository>
+</project>

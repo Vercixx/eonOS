@@ -1,0 +1,28 @@
+# Maintainer: Vercixx <112702555+Vercixx@users.noreply.github.com>
+pkgname=eon-release
+pkgver=1
+pkgrel=4
+pkgdesc='eonOS release metadata'
+arch=(any)
+url='https://github.com/Vercixx/eonOS'
+license=(GPL-3.0-or-later)
+depends=(filesystem)
+makedepends=(imagemagick librsvg)
+backup=(etc/default/grub.d/eon.cfg)
+source=(os-release eon-os-release.hook grub.cfg eonos-logo.svg eonos-logo-light.svg)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP)
+
+build() {
+  magick -background black eonos-logo-light.svg -resize 256x256 -alpha remove -type TrueColor BMP3:splash.bmp
+}
+
+package() {
+  install -Dm644 os-release "$pkgdir/usr/share/eon/os-release"
+  install -Dm644 splash.bmp "$pkgdir/usr/share/eon/splash.bmp"
+  install -Dm644 eon-os-release.hook "$pkgdir/usr/share/libalpm/hooks/eon-os-release.hook"
+  install -Dm644 grub.cfg "$pkgdir/etc/default/grub.d/eon.cfg"
+  local logo
+  for logo in eonos-logo eonos-logo-light; do
+    install -Dm644 $logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$logo.svg"
+  done
+}

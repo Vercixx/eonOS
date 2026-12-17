@@ -1,0 +1,26 @@
+
+for _source_array in source "source_${CARCH:-x86_64}"; do
+  declare -p "$_source_array" >/dev/null 2>&1 || continue
+  declare -n _obs_sources="$_source_array"
+  for _source_index in "${!_obs_sources[@]}"; do
+    _source_entry=${_obs_sources[$_source_index]}
+    [[ ${_source_entry#*::} == git+* ]] || continue
+    _source_name=${_source_entry%%::*}
+    if [[ $_source_name == "$_source_entry" ]]; then
+      _source_name=${_source_entry%%#*}
+      _source_name=${_source_name%%\?*}
+      _source_name=${_source_name%/}
+      _source_name=${_source_name##*/}
+      _source_name=${_source_name%%.git*}
+    fi
+    _source_ref=${_source_entry#*#}
+    [[ $_source_ref != "$_source_entry" ]] && _source_ref="#$_source_ref" || _source_ref=
+    _source_repo="$startdir/.obs-$_source_name"
+    if [[ ! -d "$_source_repo" ]]; then
+      git clone --quiet --mirror "$startdir/$_source_name.bundle" "$_source_repo" || return 1
+    fi
+    _obs_sources[$_source_index]="$_source_name::git+file://$_source_repo$_source_ref"
+  done
+  unset -n _obs_sources
+done
+unset _source_array _source_index _source_entry _source_name _source_ref _source_repo

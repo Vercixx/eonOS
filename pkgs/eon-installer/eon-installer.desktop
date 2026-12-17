@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install eonOS
+Comment=Install eonOS to this computer
+Exec=eon-installer
+Icon=eonos-logo
+Categories=System;

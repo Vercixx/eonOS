@@ -1,0 +1,9 @@
+breeze-plus faf39cfda93ef93a4514e36674bcf5dcb80d3164
+darkly-bin 3fc0ed332eb713f21e4e1c2f9594f197d2a42c61
+qt5-avif-image-plugin 97faecaf6050c738e23a2a37cbe4046bfccef4bb
+ttf-rubik-vf df5b264003f0d39ba75f42970074ff2465ed527c
+ttf-readex-pro 39ba0d6672e2be28c63112b6e68b36ddfa83d06f
+ttf-twemoji b250a6d51a95fac41ec21f634522ad36177938f0
+wlogout 9904ef2a49026b70e5288965423ee503c95f09cd
+mpvpaper 722e4f19d16466d5e96650bc14294bbebe00c822
+https://gitlab.archlinux.org/archlinux/packaging/packages/archinstall.git 46bc8115d8d39e59ecdd9234c4dfc5abee1905be --nocheck

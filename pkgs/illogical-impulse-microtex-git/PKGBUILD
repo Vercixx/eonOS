@@ -1,0 +1,36 @@
+pkgname=illogical-impulse-microtex-git
+pkgver=r495.e8c6e58
+pkgrel=1
+pkgdesc='Headless MicroTeX formula renderer for illogical-impulse'
+arch=(x86_64)
+url='https://github.com/end-4/MicroTeX'
+license=(MIT)
+depends=(cairomm fontconfig glibc glibmm libgcc libstdc++ pangomm tinyxml2)
+makedepends=(cmake git pkgconf)
+_commit=e8c6e58b1306119e51297b02f0b449fa7300416d
+source=("MicroTeX::git+$url.git#commit=$_commit" headless.patch)
+sha256sums=(SKIP 06aa39da49e1601402d76bfe09a7d1e4f27c77d60caba69f97a19145147ebb56)
+
+prepare() {
+  cd MicroTeX
+  patch -Np1 -i "$srcdir/headless.patch"
+}
+
+build() {
+  cmake -S MicroTeX -B build -DCMAKE_BUILD_TYPE=None
+  cmake --build build
+}
+
+check() {
+  cd build
+  rm -f formula.svg
+  env -u DISPLAY -u WAYLAND_DISPLAY ./LaTeX -headless '-input=$$\frac{1}{2}$$' \
+    -output=formula.svg -textsize=14 -padding=8 -foreground='#ffffffff' -maxwidth=0.85 > /dev/null
+  grep -q '<path ' formula.svg
+}
+
+package() {
+  install -Dm0755 build/LaTeX "$pkgdir/opt/MicroTeX/LaTeX"
+  cp -r build/res "$pkgdir/opt/MicroTeX/res"
+  install -Dm0644 MicroTeX/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

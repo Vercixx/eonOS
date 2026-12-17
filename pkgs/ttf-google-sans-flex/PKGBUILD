@@ -1,0 +1,17 @@
+# Maintainer: Vercixx <112702555+Vercixx@users.noreply.github.com>
+pkgname=ttf-google-sans-flex
+pkgver=1
+pkgrel=1
+pkgdesc='Google Sans Flex variable font'
+arch=(any)
+url='https://github.com/end-4/google-sans-flex'
+license=(OFL-1.1)
+makedepends=(git)
+source=('google-sans-flex::git+https://github.com/end-4/google-sans-flex.git#commit=251aa5abd30496368f634e54ce2a508fe5a2fdfa')
+sha256sums=(SKIP)
+
+package() {
+  cd google-sans-flex
+  install -Dm644 -t "$pkgdir/usr/share/fonts/google-sans-flex" ./*.ttf
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}
